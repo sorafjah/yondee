@@ -199,6 +199,8 @@ li.place{background:var(--place-l);color:var(--place)}li.who{background:var(--wh
 @media (orientation:landscape) and (max-height:500px){.row b{letter-spacing:-.08em}.row em{padding:0;letter-spacing:-.06em}.row em .ic{display:none}.row rt{font-size:8px}}
 @media (orientation:landscape) and (max-height:500px),(orientation:portrait) and (max-width:500px){.spot.r>span{position:relative;top:-30px}}
 .lic{display:flex;flex-wrap:wrap;gap:4px 24px}.lic a{display:inline-flex;align-items:center;min-height:40px;color:#1f5fa8}
+.cred{margin:6px 0 0;font-size:12px;line-height:1.5;text-align:center;color:#4a5475;overflow-wrap:anywhere}
+@media (orientation:landscape) and (max-height:500px){.cred{font-size:9px;line-height:1.3;margin:0}.cred br{display:none}.iart:has(~.cred){height:36vh}}
 </style>
 </head>
 <body>
@@ -212,7 +214,7 @@ li.place{background:var(--place-l);color:var(--place)}li.who{background:var(--wh
 </div>
 <div id="intro" hidden></div>
 <div id="toast" role="status"></div>
-<div id="ver">20261224a</div>
+<div id="ver">20261224c</div>
 <script>
 // ── ふりがな：言葉の辞書から自動でつける。「漢字:よみ」。漢字のかたまりが2つ以上なら「,」で区切る ──
 const DICT_SRC=`一人:ひとり 二人:ふたり 二つ:ふた 人:ひと 人物:じんぶつ 登場人物:とうじょうじんぶつ 人形:にんぎょう 人ちがい:ひと 知らない人:し,ひと
@@ -954,8 +956,8 @@ const SLIDES=[
  {t:'この4つがわかると、物語の場面がつかめるよ。',a:()=>`<div class="i2">${[['place',stageSvg({bg:'station',vb:'0 0 800 500'})],['who',bust('aoi')],['act',poseSvg('aoi','wave')],['feel',faceSvg('aoi','ureshii')]].map(([k,s])=>`<div class="${k}">${s}<b>${ic(k)}<span>${R(cap[k])}</span></b></div>`).join('')}</div>`},
  {t:'人物は、指で引っぱって置くよ。タップでも置けるよ。',a:()=>`<div class="i3">${stageSvg({bg:'gym'})}<div class="mvp"><svg viewBox="-80 -265 160 275">${person('sora')}</svg><svg class="hand" viewBox="0 0 60 80"><path d="M20 44V14q0-7 7-7t7 7v24q16 0 20 8 3 6 1 16l-4 14H22L7 54q-4-7 1-10 5-2 12 6Z" fill="#fff" stroke="#2b3350" stroke-width="4" stroke-linejoin="round"/></svg></div><i class="tgt"></i></div>`},
  {t:'できた絵を、物語の絵とくらべるよ。理由の文が光るよ。',a:()=>`<div class="i4"><div class="pair">${stageSvg({bg:'gym',cast:[{w:'sora',sp:'goal',pose:'stand',face:'normal'}],vb:'460 60 340 420'})}${stageSvg({bg:'gym',cast:[{w:'sora',sp:'goal',pose:'fist',face:'kuyashii'}],vb:'460 60 340 420'})}</div><p class="ilit">${R('ソラは下を向いて、両手をぎゅっとにぎった。')}</p></div>`}];
-function showIntro(k=0){Voice.stop();const s=SLIDES[k],end=k===SLIDES.length-1;intro.hidden=false;intro.innerHTML=`<div class="ibox" role="dialog" aria-modal="true" aria-label="説明"><div class="iart">${s.a()}</div>${T(s.t,'big')}<div class="dots" aria-label="${SLIDES.length}枚中${k+1}枚目">${SLIDES.map((_,i)=>`<i class="${i===k?'on':''}"></i>`).join('')}</div><div class="foot"><button type="button" class="btn sub" data-in="${k?k-1:'x'}"><span>${R(k?'もどる':'説明を飛ばす')}</span></button><button type="button" class="btn main" data-in="${end?'x':k+1}">${ic(end?'ok':'next')}<span>${R(end?'始める':'次へ')}</span></button></div>${k&&!end?`<button type="button" class="skip" data-in="x">${R('説明を飛ばす')}</button>`:''}</div>`}
-intro.addEventListener('click',e=>{const b=e.target.closest('[data-in]');if(!b)return;audio();SFX.page();if(b.dataset.in==='x'){Voice.stop();intro.hidden=true;intro.innerHTML='';store.set('seen',1)}else showIntro(+b.dataset.in)});
+function showIntro(k=0){Voice.stop();const s=SLIDES[k],end=k===SLIDES.length-1;intro.hidden=false;intro.innerHTML=`<div class="ibox" role="dialog" aria-modal="true" aria-label="説明"><div class="iart">${s.a()}</div>${T(s.t,'big')}${k?'':'<p class="cred">こえ：ぴよよみあげ（chibi-tts / chibi-runtime / chibi-yomi）と「おねえさん」のこえ　<br>Copyright 2026 Sakasegawa (simulacra-inc)　Apache License 2.0</p>'}<div class="dots" aria-label="${SLIDES.length}枚中${k+1}枚目">${SLIDES.map((_,i)=>`<i class="${i===k?'on':''}"></i>`).join('')}</div><div class="foot"><button type="button" class="btn sub" data-in="${k?k-1:'x'}"><span>${R(k?'もどる':'説明を飛ばす')}</span></button><button type="button" class="btn main" data-in="${end?'x':k+1}">${ic(end?'ok':'next')}<span>${R(end?'始める':'次へ')}</span></button></div>${k&&!end?`<button type="button" class="skip" data-in="x">${R('説明を飛ばす')}</button>`:''}</div>`}
+intro.addEventListener('click',e=>{const b=e.target.closest('[data-in]');if(!b)return;audio();SFX.page();if(b.dataset.in==='x'){Voice.stop();intro.hidden=true;intro.innerHTML='';store.set('seen2',1)}else showIntro(+b.dataset.in)});
 // ── 上のボタン・共通の操作 ──
 function tools(){document.body.classList.toggle('noruby',!ruby);document.body.classList.toggle('notalk',!talk);
   for(const[id,on,l]of[['ruby',ruby,'ふりがな'],['talk',talk,'読み上げ'],['snd',soundOn,'効果音']]){const b=$('#'+id);b.setAttribute('aria-pressed',on);b.innerHTML=`<i>${id==='ruby'?'<span class="abc">あ</span>':ic(id==='talk'?'sp':'snd')}</i><span class="lb">${R(l)}</span><em>${on?'あり':'なし'}</em>`}
@@ -976,7 +978,7 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.close
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)Voice.stop()});
-tools();home();if(talk)Voice.load();if(!store.get('seen',0))showIntro(0);
+tools();home();if(talk)Voice.load();if(!store.get('seen2',0))showIntro(0);
 
 </script>
 </body>
