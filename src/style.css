@@ -183,3 +183,4 @@ li.place{background:var(--place-l);color:var(--place)}li.who{background:var(--wh
 .spot{grid-template-columns:minmax(0,1fr)}
 @media (orientation:landscape) and (max-height:500px){.row b{letter-spacing:-.08em}.row em{padding:0;letter-spacing:-.06em}.row em .ic{display:none}.row rt{font-size:8px}}
 @media (orientation:landscape) and (max-height:500px),(orientation:portrait) and (max-width:500px){.spot.r>span{position:relative;top:-30px}}
+.lic{display:flex;flex-wrap:wrap;gap:4px 24px}.lic a{display:inline-flex;align-items:center;min-height:40px;color:#1f5fa8}

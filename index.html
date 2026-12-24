@@ -198,6 +198,7 @@ li.place{background:var(--place-l);color:var(--place)}li.who{background:var(--wh
 .spot{grid-template-columns:minmax(0,1fr)}
 @media (orientation:landscape) and (max-height:500px){.row b{letter-spacing:-.08em}.row em{padding:0;letter-spacing:-.06em}.row em .ic{display:none}.row rt{font-size:8px}}
 @media (orientation:landscape) and (max-height:500px),(orientation:portrait) and (max-width:500px){.spot.r>span{position:relative;top:-30px}}
+.lic{display:flex;flex-wrap:wrap;gap:4px 24px}.lic a{display:inline-flex;align-items:center;min-height:40px;color:#1f5fa8}
 </style>
 </head>
 <body>
@@ -211,7 +212,7 @@ li.place{background:var(--place-l);color:var(--place)}li.who{background:var(--wh
 </div>
 <div id="intro" hidden></div>
 <div id="toast" role="status"></div>
-<div id="ver">20261223c</div>
+<div id="ver">20261224a</div>
 <script>
 // ── ふりがな：言葉の辞書から自動でつける。「漢字:よみ」。漢字のかたまりが2つ以上なら「,」で区切る ──
 const DICT_SRC=`一人:ひとり 二人:ふたり 二つ:ふた 人:ひと 人物:じんぶつ 登場人物:とうじょうじんぶつ 人形:にんぎょう 人ちがい:ひと 知らない人:し,ひと
@@ -248,27 +249,31 @@ function audio(){try{if(!ac){const A=window.AudioContext||window.webkitAudioCont
 const SFX={tone(f,t,d,v=.06,type='sine'){if(!soundOn||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.015);g.gain.exponentialRampToValueAtTime(.0008,s+d);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d+.02)}catch(e){}},
   tap(){this.tone(620,0,.08,.035)},page(){this.tone(440,0,.1,.03);this.tone(560,.06,.12,.03)},put(){this.tone(300,0,.1,.06,'triangle');this.tone(460,.05,.14,.05,'triangle')},good(){this.tone(523,0,.28);this.tone(659,.1,.28);this.tone(784,.2,.5)},soft(){this.tone(440,0,.3,.045);this.tone(494,.15,.35,.045)}};
 // ぴよよみあげ（同じサイトの /tts/）の声。用意ができるまでと、使えないときは、端末の日本語の声
-const Voice={w:null,state:'none',id:0,wait:new Map(),node:null,ja:null,run:0,playing:false,
-  init(){const pick=()=>{try{const v=speechSynthesis.getVoices();this.ja=v.find(x=>x.lang==='ja-JP'&&x.localService)||v.find(x=>/^ja/.test(x.lang))||null}catch(e){}};pick();try{speechSynthesis.addEventListener('voiceschanged',pick)}catch(e){}},
+const Voice={w:null,state:'none',id:0,wait:new Map(),node:null,ja:null,run:0,playing:false,WAIT:15000,late:0,subs:[],jm:null,
+  init(){const pick=()=>{try{const v=speechSynthesis.getVoices();this.ja=v.find(x=>x.lang==='ja-JP'&&x.localService)||v.find(x=>/^ja/.test(x.lang))||null;this.jm=v.find(x=>/^ja/.test(x.lang)&&/Otoya|Hattori|Ichiro|Keita/i.test(x.name))||null}catch(e){}};pick();try{speechSynthesis.addEventListener('voiceschanged',pick)}catch(e){}},
   load(){if(this.state!=='none')return;this.state='loading';
     try{const base=new URL('/tts/',location.href);if(!/^http/.test(base.protocol))throw 0;
       const w=this.w=new Worker(new URL('assets/tts.worker.js',base),{type:'module'});
-      w.onmessage=({data:m})=>{if(m.type==='ready')this.state='ready';else if(m.type==='init-error'){this.state='error';this.fail()}else if(m.type==='audio'){this.wait.get(m.id)?.(m);this.wait.delete(m.id)}else if(m.type==='speak-error'){this.wait.get(m.id)?.(null);this.wait.delete(m.id)}};
+      w.onmessage=({data:m})=>{if(m.type==='ready'){this.state='ready';this.tell()}else if(m.type==='init-error'){this.state='error';this.fail()}else if(m.type==='audio'){this.wait.get(m.id)?.(m);this.wait.delete(m.id)}else if(m.type==='speak-error'){this.wait.get(m.id)?.(null);this.wait.delete(m.id)}};
       w.onerror=()=>{this.state='error';this.fail()};
       w.postMessage({type:'init',model:{url:new URL('models/chibi-tts-oneesan-int4.gguf',base).href,sha256:'b7e62f7cca89b875d5cdd4d6bb6bb857cc5bbb11abed5bf267f8f3b594f136f2'}});
-    }catch(e){this.state='error'}},
-  fail(){for(const f of this.wait.values())f(null);this.wait.clear()},
-  make(text){return new Promise(r=>{const id=++this.id;this.wait.set(id,r);try{this.w.postMessage({type:'speak',id,text,voice:'oneesan',speed:.95})}catch(e){this.wait.delete(id);r(null)}})},
-  dev(text){return new Promise(r=>{let done=0;const end=()=>{if(!done){done=1;clearTimeout(to);r()}};const to=setTimeout(end,2500+text.length*330);try{const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=.9;if(this.ja)u.voice=this.ja;u.onend=end;u.onerror=end;this._u=u;speechSynthesis.speak(u)}catch(e){end()}})},
+    }catch(e){this.state='error';this.fail()}},
+  tell(){const L=this.subs;this.subs=[];L.forEach(f=>f())},
+  // 声の用意の途中なら待つ。WAITをこえたら、その後は端末の声でつなぐ
+  up(){return new Promise(r=>{if(this.state!=='loading'||this.late)return r();const t=setTimeout(()=>{this.late=1;r()},this.WAIT);this.subs.push(()=>{clearTimeout(t);r()});toast('声を準備しているよ。少し待ってね。')})},
+  fail(){this.tell();for(const f of this.wait.values())f(null);this.wait.clear()},
+  make(text,v){return new Promise(r=>{const id=++this.id;this.wait.set(id,r);try{this.w.postMessage({type:'speak',id,text,voice:v==='m'?'yamato':'oneesan',speed:.95})}catch(e){this.wait.delete(id);r(null)}})},
+  dev(text,v){return new Promise(r=>{let done=0;const end=()=>{if(!done){done=1;clearTimeout(to);r()}};const to=setTimeout(end,2500+text.length*330);try{const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=.9;const jv=v==='m'&&this.jm||this.ja;if(jv)u.voice=jv;if(v==='m'&&!this.jm)u.pitch=.6;u.onend=end;u.onerror=end;this._u=u;speechSynthesis.speak(u)}catch(e){end()}})},
   play(m){return new Promise(r=>{try{const b=ac.createBuffer(1,m.audio.length,m.sampleRate);b.copyToChannel(m.audio,0);const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.onended=()=>r();this.node=s;s.start()}catch(e){r()}})},
   mark(el){document.querySelectorAll('.reading').forEach(x=>x.classList.remove('reading'));if(el)el.classList.add('reading')},
   stop(){this.run++;this.playing=false;this.src=null;try{speechSynthesis.cancel()}catch(e){}if(this.node){try{this.node.onended=null;this.node.stop()}catch(e){}this.node=null}this.mark(null)},
   // items:[{el,text}]。タップの中で呼ぶこと（iPadの音の解錠のため、最初に無音を出す）
-  async read(items,src){this.stop();audio();try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}this.load();const me=++this.run;this.playing=true;this.src=src;
-    let next=null;const mk=i=>this.state==='ready'&&items[i]?this.make(items[i].text):null;
-    for(let i=0;i<items.length;i++){if(me!==this.run)return;const{el,text}=items[i];this.mark(el);
-      const cur=next||mk(i);next=null;const m=cur?await cur:null;if(me!==this.run)return;if(m){next=mk(i+1);await this.play(m)}else await this.dev(text)}
+  async read(items,src){this.stop();audio();try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}this.load();const me=++this.run;this.playing=true;this.src=src;this.mark(items[0]?.el);await this.up();if(me!==this.run)return;
+    let next=null;const mk=i=>this.state==='ready'&&items[i]?this.make(items[i].text,items[i].v):null;
+    for(let i=0;i<items.length;i++){if(me!==this.run)return;const{el,text,v}=items[i];this.mark(el);
+      const cur=next||mk(i);next=null;const m=cur?await cur:null;if(me!==this.run)return;if(m){next=mk(i+1);await this.play(m)}else await this.dev(text,v)}
     if(me===this.run)this.stop()}};
+// 声の使い分け：男性の絵の人の言葉は v:'m'（やまと）、女性の絵の人の言葉と、説明の文は「おねえさん」
 Voice.init();
 
 // ── 物語（すべて自作）──
@@ -542,6 +547,12 @@ const TRY={who:['aoi','minato','saki','sora','kota','mori','baba'],place:['class
   hazukashii:['耳まで赤くなっている。','目をそらして、もじもじしている。'],
   hotto:['ふうっと、長い息をはいている。','目をとじて、かたの力をぬいている。'],
   okoru:['まゆをつり上げている。','口をへの字に曲げている。']}};
+// ── 会話の声 ──  だれの言葉か。物語の会話を直したら、ここも直す（ない会話は説明の文と同じ声）
+const MEN=new Set(['minato','sora','kota','mori','hito']);
+const SAID={'「あった。やっと読める。」':'aoi','「学校におくれたら、どうしよう。」':'minato','「いいにおい。早く食べたいな。」':'kota','「あと1本、シュートが入っていたら……。」':'sora',
+ '「いっしょに入る？」':'sora','「助かった。」':'saki','「ミナト、おはよう！」':'aoi','「やっぱり、うまくできない。」':'sora','「先週より、ずっと声が出ていたよ。」':'mori',
+ '「わすれちゃったのかな。」':'minato','「ごめん！」':'saki','「これ、焼くのに時間がかかっちゃって。」':'saki','「来月、引っこすことになったんだ。」':'aoi','「そんなの、聞いてないよ。」':'sora',
+ '「手紙、書いてよ。ソラの字、読みにくいけど。」':'aoi','「うるさいな。」':'sora','「昨日は、ひけたのに。」':'saki','「もう、うるさいな。」':'aoi','「手紙、3回も読んだよ。」':'baba','「いただきます」':'aoi','「気持ちいい！」':'sora'};
 
 // ── 絵の部品（切り絵の人形と舞台）── すべて自作のSVG
 let OUT=false; // true のときは、切り絵の白いふちを描く
@@ -759,6 +770,8 @@ let acts={},backTo=null,alive=0;
 const sp=t=>`<button type="button" class="say" data-say="${esc(t)}" aria-label="読み上げを聞く">${ic('sp')}</button>`;
 const T=(s,cls='',tag='p',say)=>`<${tag} class="tx ${cls}"><span>${R(s)}</span>${sp(say||s)}</${tag}>`;
 const B=(act,label,cls='',icon='',arg='')=>`<button type="button" class="btn ${cls}" data-act="${act}" data-arg="${esc(arg)}">${icon?ic(icon):''}<span>${R(label)}</span></button>`;
+// 読み上げる文を、男性の会話（「」）とそれ以外に分ける
+const voiced=(s,el)=>{const L=[];for(const t of s.split(/(「[^」]*」)/)){if(!/[^\s。、]/.test(t))continue;const v=MEN.has(SAID[t])?'m':'',p=L[L.length-1];if(p&&p.v===v)p.t+=t;else L.push({t,v})}return L.map(x=>({el,text:P(x.t),v:x.v}))};
 function setNow(t){$('#now span').innerHTML=R(t);$('#now .say').dataset.say=t}
 function toast(t){const e=$('#toast');e.innerHTML=R(t);e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3600)}
 function screen(html,{now,back,on,cls=''}){Voice.stop();alive++;cancelAnimationFrame(zoomTo.f);main.className=cls;main.innerHTML=html;main.scrollTop=0;acts=on||{};backTo=back||null;$('#back').hidden=!back;setNow(now);fit()}
@@ -826,7 +839,7 @@ function shell(q,s,{now,stage,tray,lit,pick,on}){
   lit&&lit.length?scrollSen(Math.max(q.d.from,Math.min(...lit)-1)):s==='feel'?$('.sens').scrollTop=1e4:scrollSen(q.d.from);more()}
 // まだ下に文があるとき、しるしを出す
 function more(){const b=$('.sens');if(!b)return;const f=()=>b.parentElement.classList.toggle('more',b.scrollHeight-b.clientHeight-b.scrollTop>14);b.onscroll=f;f()}
-function readAll(q){if(Voice.playing){Voice.stop();return}const it=$$('.sen:not(.dim)').map(e=>({el:e,text:P($('.say',e).dataset.say)}));Voice.read(it,'all')}
+function readAll(q){if(Voice.playing){Voice.stop();return}const it=$$('.sen:not(.dim)').flatMap(e=>voiced($('.say',e).dataset.say,e));Voice.read(it,'all')}
 function prev(s){const q=P0s;if(q.fix)return step('cmp');const L=steps(q),i=L.indexOf(s);q.hint=false;i>0?step(L[i-1]):read(q.d.to)}
 function next(s){const q=P0s;q.hint=false;SFX.page();if(q.fix&&s==='feel'&&useEv(q.st.lv)&&q.pick.ev==null)return step('ev');if(q.fix){q.fix=false;return step('cmp')}const L=steps(q);step(L[L.indexOf(s)+1])}
 const foot=(q,ok,label='これにする')=>`<div class="foot">${B('hint',q.hint?'ヒントを消す':'ヒント','sub hint'+(q.hint?' on':''),'hint')}<button type="button" class="btn main" data-act="ok" ${ok?'':'disabled'}>${ic('ok')}<span>${R(label)}</span></button></div>`;
@@ -930,7 +943,9 @@ function adult(){const seg=(k,L)=>`<div class="seg">${L.map(([v,t])=>`<button ty
   screen(`<div class="adultp"><section><h2>設定</h2><div class="srow"><b>表情の選択肢の数</b>${seg('faces',[[0,'4〜5つ'],[3,'3つ']])}</div><div class="srow"><b>根拠の文を選ぶ問い</b>${seg('ev',[['lv','レベル2・3だけ'],['on','いつも'],['off','なし']])}</div><div class="srow"><b>「できた」の記録</b><button type="button" class="btn sub sm" data-act="clr"><span>記録を消す</span></button></div><p>ふりがな・読み上げボタン・効果音は、画面の上のボタンで切りかえられます。設定はこの端末に残ります。</p></section>
   <section><h2>ねらい</h2><p>文章を読んで、だれが、どこで、何をして、どう感じたかをつかむ教材です。中学校国語の「場面」「描写」「心情」「根拠」という用語に合わせています。</p><p>レベル1は気持ちがはっきり書かれた短い物語、レベル2は様子や会話から読む物語、レベル3は2つの場面で気持ちが変わる物語です。各4本、全部で12本あります。</p></section>
   <section><h2>答えについて</h2><p>答えが1つに決まらない気持ちは、複数を正解にしています。見くらべる画面で、ほかの読み方と根拠も示します。文に根拠があれば、ここにない読み方も授業で取り上げてください。</p><p>物語は、すべてこの教材のために作ったものです。</p></section>
-  <section><h2>読み上げについて</h2><p>「ぴよよみあげ」の声を使います。初めて使うときは、声の用意に少し時間がかかります。その間と、使えない端末では、端末の声で読みます。</p></section></div>`,
+  <section><h2>読み上げの声とクレジット</h2><p>日本語の読み上げは「ぴよよみあげ」を使っています。声は、男性の人物が「やまと」、女性の人物と説明の文が「おねえさん」です。アプリを開いたときに声のデータを読みこみます。用意が間に合わないときや、使えないときは、端末の声で読みます。</p>
+  <p>chibi-tts / chibi-runtime / chibi-yomi：Copyright 2026 Sakasegawa (simulacra-inc)、Apache License 2.0<br>「おねえさん」の声：chibi-ttsの声の追加機能で学習したモデル。Copyright 2026 Sakasegawa、Apache License 2.0</p>
+  <p class="lic"><a href="/tts/LICENSE.txt" target="_blank" rel="noopener">ライセンスの全文</a><a href="/tts/THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">使っているソフトウェアの一覧</a></p></section></div>`,
   {now:'設定と、教材の説明だよ',back:home,cls:'scroll',on:{set:a=>{const[k,v]=a.split(':');cfg[k]=k==='faces'?+v:v;store.set('cfg',cfg);SFX.tap();const y=main.scrollTop;adult();main.scrollTop=y},clr:()=>{done.clear();store.set('done',[]);toast('記録を消したよ。')}}})}
 // ── 最初の説明 ──
 const demoStage=(o)=>stageSvg(o);
@@ -946,11 +961,11 @@ function tools(){document.body.classList.toggle('noruby',!ruby);document.body.cl
   for(const[id,on,l]of[['ruby',ruby,'ふりがな'],['talk',talk,'読み上げ'],['snd',soundOn,'効果音']]){const b=$('#'+id);b.setAttribute('aria-pressed',on);b.innerHTML=`<i>${id==='ruby'?'<span class="abc">あ</span>':ic(id==='talk'?'sp':'snd')}</i><span class="lb">${R(l)}</span><em>${on?'あり':'なし'}</em>`}
   $('#help').innerHTML=`<i>${ic('q')}</i><span class="lb">${R('説明')}</span>`;$('#back').innerHTML=ic('back')}
 $('#ruby').onclick=()=>{ruby=!ruby;store.set('ruby',ruby);tools()};
-$('#talk').onclick=()=>{talk=!talk;store.set('talk',talk);if(!talk)Voice.stop();tools()};
+$('#talk').onclick=()=>{talk=!talk;store.set('talk',talk);if(talk)Voice.load();else Voice.stop();tools()};
 $('#snd').onclick=()=>{soundOn=!soundOn;store.set('sound',soundOn);audio();tools();SFX.tap()};
 $('#help').onclick=()=>showIntro(0);
 $('#back').onclick=()=>{SFX.tap();backTo&&backTo()};
-document.addEventListener('click',e=>{const s=e.target.closest('.say');if(s){e.stopPropagation();if(Voice.playing&&Voice.src===s){Voice.stop();return}Voice.read([{el:s.closest('.sen,.tx,.gen,#now')||s,text:P(s.dataset.say)}],s);return}
+document.addEventListener('click',e=>{const s=e.target.closest('.say');if(s){e.stopPropagation();if(Voice.playing&&Voice.src===s){Voice.stop();return}Voice.read(voiced(s.dataset.say,s.closest('.sen,.tx,.gen,#now')||s),s);return}
   const a=e.target.closest('#main [data-act]');if(a&&!a.disabled){audio();const f=acts[a.dataset.act];f&&f(a.dataset.arg);return}
   const n=e.target.closest('.pickable .sen');if(n&&acts.sen){audio();acts.sen(+n.dataset.i)}});
 // 意図しない拡大・スクロールを止める
@@ -961,7 +976,7 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.close
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)Voice.stop()});
-tools();home();if(!store.get('seen',0))showIntro(0);
+tools();home();if(talk)Voice.load();if(!store.get('seen',0))showIntro(0);
 
 </script>
 </body>

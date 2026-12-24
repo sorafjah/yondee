@@ -8,6 +8,8 @@ let acts={},backTo=null,alive=0;
 const sp=t=>`<button type="button" class="say" data-say="${esc(t)}" aria-label="読み上げを聞く">${ic('sp')}</button>`;
 const T=(s,cls='',tag='p',say)=>`<${tag} class="tx ${cls}"><span>${R(s)}</span>${sp(say||s)}</${tag}>`;
 const B=(act,label,cls='',icon='',arg='')=>`<button type="button" class="btn ${cls}" data-act="${act}" data-arg="${esc(arg)}">${icon?ic(icon):''}<span>${R(label)}</span></button>`;
+// 読み上げる文を、男性の会話（「」）とそれ以外に分ける
+const voiced=(s,el)=>{const L=[];for(const t of s.split(/(「[^」]*」)/)){if(!/[^\s。、]/.test(t))continue;const v=MEN.has(SAID[t])?'m':'',p=L[L.length-1];if(p&&p.v===v)p.t+=t;else L.push({t,v})}return L.map(x=>({el,text:P(x.t),v:x.v}))};
 function setNow(t){$('#now span').innerHTML=R(t);$('#now .say').dataset.say=t}
 function toast(t){const e=$('#toast');e.innerHTML=R(t);e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3600)}
 function screen(html,{now,back,on,cls=''}){Voice.stop();alive++;cancelAnimationFrame(zoomTo.f);main.className=cls;main.innerHTML=html;main.scrollTop=0;acts=on||{};backTo=back||null;$('#back').hidden=!back;setNow(now);fit()}
@@ -75,7 +77,7 @@ function shell(q,s,{now,stage,tray,lit,pick,on}){
   lit&&lit.length?scrollSen(Math.max(q.d.from,Math.min(...lit)-1)):s==='feel'?$('.sens').scrollTop=1e4:scrollSen(q.d.from);more()}
 // まだ下に文があるとき、しるしを出す
 function more(){const b=$('.sens');if(!b)return;const f=()=>b.parentElement.classList.toggle('more',b.scrollHeight-b.clientHeight-b.scrollTop>14);b.onscroll=f;f()}
-function readAll(q){if(Voice.playing){Voice.stop();return}const it=$$('.sen:not(.dim)').map(e=>({el:e,text:P($('.say',e).dataset.say)}));Voice.read(it,'all')}
+function readAll(q){if(Voice.playing){Voice.stop();return}const it=$$('.sen:not(.dim)').flatMap(e=>voiced($('.say',e).dataset.say,e));Voice.read(it,'all')}
 function prev(s){const q=P0s;if(q.fix)return step('cmp');const L=steps(q),i=L.indexOf(s);q.hint=false;i>0?step(L[i-1]):read(q.d.to)}
 function next(s){const q=P0s;q.hint=false;SFX.page();if(q.fix&&s==='feel'&&useEv(q.st.lv)&&q.pick.ev==null)return step('ev');if(q.fix){q.fix=false;return step('cmp')}const L=steps(q);step(L[L.indexOf(s)+1])}
 const foot=(q,ok,label='これにする')=>`<div class="foot">${B('hint',q.hint?'ヒントを消す':'ヒント','sub hint'+(q.hint?' on':''),'hint')}<button type="button" class="btn main" data-act="ok" ${ok?'':'disabled'}>${ic('ok')}<span>${R(label)}</span></button></div>`;
@@ -179,7 +181,9 @@ function adult(){const seg=(k,L)=>`<div class="seg">${L.map(([v,t])=>`<button ty
   screen(`<div class="adultp"><section><h2>設定</h2><div class="srow"><b>表情の選択肢の数</b>${seg('faces',[[0,'4〜5つ'],[3,'3つ']])}</div><div class="srow"><b>根拠の文を選ぶ問い</b>${seg('ev',[['lv','レベル2・3だけ'],['on','いつも'],['off','なし']])}</div><div class="srow"><b>「できた」の記録</b><button type="button" class="btn sub sm" data-act="clr"><span>記録を消す</span></button></div><p>ふりがな・読み上げボタン・効果音は、画面の上のボタンで切りかえられます。設定はこの端末に残ります。</p></section>
   <section><h2>ねらい</h2><p>文章を読んで、だれが、どこで、何をして、どう感じたかをつかむ教材です。中学校国語の「場面」「描写」「心情」「根拠」という用語に合わせています。</p><p>レベル1は気持ちがはっきり書かれた短い物語、レベル2は様子や会話から読む物語、レベル3は2つの場面で気持ちが変わる物語です。各4本、全部で12本あります。</p></section>
   <section><h2>答えについて</h2><p>答えが1つに決まらない気持ちは、複数を正解にしています。見くらべる画面で、ほかの読み方と根拠も示します。文に根拠があれば、ここにない読み方も授業で取り上げてください。</p><p>物語は、すべてこの教材のために作ったものです。</p></section>
-  <section><h2>読み上げについて</h2><p>「ぴよよみあげ」の声を使います。初めて使うときは、声の用意に少し時間がかかります。その間と、使えない端末では、端末の声で読みます。</p></section></div>`,
+  <section><h2>読み上げの声とクレジット</h2><p>日本語の読み上げは「ぴよよみあげ」を使っています。声は、男性の人物が「やまと」、女性の人物と説明の文が「おねえさん」です。アプリを開いたときに声のデータを読みこみます。用意が間に合わないときや、使えないときは、端末の声で読みます。</p>
+  <p>chibi-tts / chibi-runtime / chibi-yomi：Copyright 2026 Sakasegawa (simulacra-inc)、Apache License 2.0<br>「おねえさん」の声：chibi-ttsの声の追加機能で学習したモデル。Copyright 2026 Sakasegawa、Apache License 2.0</p>
+  <p class="lic"><a href="/tts/LICENSE.txt" target="_blank" rel="noopener">ライセンスの全文</a><a href="/tts/THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">使っているソフトウェアの一覧</a></p></section></div>`,
   {now:'設定と、教材の説明だよ',back:home,cls:'scroll',on:{set:a=>{const[k,v]=a.split(':');cfg[k]=k==='faces'?+v:v;store.set('cfg',cfg);SFX.tap();const y=main.scrollTop;adult();main.scrollTop=y},clr:()=>{done.clear();store.set('done',[]);toast('記録を消したよ。')}}})}
 // ── 最初の説明 ──
 const demoStage=(o)=>stageSvg(o);
@@ -195,11 +199,11 @@ function tools(){document.body.classList.toggle('noruby',!ruby);document.body.cl
   for(const[id,on,l]of[['ruby',ruby,'ふりがな'],['talk',talk,'読み上げ'],['snd',soundOn,'効果音']]){const b=$('#'+id);b.setAttribute('aria-pressed',on);b.innerHTML=`<i>${id==='ruby'?'<span class="abc">あ</span>':ic(id==='talk'?'sp':'snd')}</i><span class="lb">${R(l)}</span><em>${on?'あり':'なし'}</em>`}
   $('#help').innerHTML=`<i>${ic('q')}</i><span class="lb">${R('説明')}</span>`;$('#back').innerHTML=ic('back')}
 $('#ruby').onclick=()=>{ruby=!ruby;store.set('ruby',ruby);tools()};
-$('#talk').onclick=()=>{talk=!talk;store.set('talk',talk);if(!talk)Voice.stop();tools()};
+$('#talk').onclick=()=>{talk=!talk;store.set('talk',talk);if(talk)Voice.load();else Voice.stop();tools()};
 $('#snd').onclick=()=>{soundOn=!soundOn;store.set('sound',soundOn);audio();tools();SFX.tap()};
 $('#help').onclick=()=>showIntro(0);
 $('#back').onclick=()=>{SFX.tap();backTo&&backTo()};
-document.addEventListener('click',e=>{const s=e.target.closest('.say');if(s){e.stopPropagation();if(Voice.playing&&Voice.src===s){Voice.stop();return}Voice.read([{el:s.closest('.sen,.tx,.gen,#now')||s,text:P(s.dataset.say)}],s);return}
+document.addEventListener('click',e=>{const s=e.target.closest('.say');if(s){e.stopPropagation();if(Voice.playing&&Voice.src===s){Voice.stop();return}Voice.read(voiced(s.dataset.say,s.closest('.sen,.tx,.gen,#now')||s),s);return}
   const a=e.target.closest('#main [data-act]');if(a&&!a.disabled){audio();const f=acts[a.dataset.act];f&&f(a.dataset.arg);return}
   const n=e.target.closest('.pickable .sen');if(n&&acts.sen){audio();acts.sen(+n.dataset.i)}});
 // 意図しない拡大・スクロールを止める
@@ -210,4 +214,4 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.close
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)Voice.stop()});
-tools();home();if(!store.get('seen',0))showIntro(0);
+tools();home();if(talk)Voice.load();if(!store.get('seen',0))showIntro(0);
